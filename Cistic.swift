@@ -1,0 +1,474 @@
+// Čistič pro Mac
+// Grafická aplikace nad skriptem cistic.sh, který je přibalený v aplikaci.
+// Skript dělá všechnu práci (hledání i mazání), aplikace jen zobrazuje
+// položky, nechá tě je vybrat a ukáže průběh úklidu.
+
+import SwiftUI
+import AppKit
+
+// MARK: Data
+
+struct Polozka: Identifiable, Hashable {
+    let id: String
+    let hloubkova: Bool
+    let kb: Int            // -1 znamená, že velikost neznáme
+    let nazev: String
+    let poznamka: String
+    let zablokovana: Bool
+}
+
+func lidsky(_ kb: Int) -> String {
+    if kb < 0 { return "" }
+    if kb >= 1_048_576 {
+        let t = (kb * 10 + 524_288) / 1_048_576
+        return "\(t / 10),\(t % 10) GB"
+    }
+    if kb >= 1024 { return "\((kb + 512) / 1024) MB" }
+    return "\(kb) KB"
+}
+
+func pocetPolozek(_ n: Int) -> String {
+    switch n {
+    case 1: return "1 položka"
+    case 2...4: return "\(n) položky"
+    default: return "\(n) položek"
+    }
+}
+
+/// Volné místo na disku v KB.
+func volneMisto() -> Int {
+    let url = URL(fileURLWithPath: NSHomeDirectory())
+    if let hodnoty = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
+       let volno = hodnoty.volumeAvailableCapacity {
+        return volno / 1024
+    }
+    return 0
+}
+
+// MARK: Spouštění skriptu
+
+enum Skript {
+    static var cesta: String {
+        Bundle.main.path(forResource: "cistic", ofType: "sh") ?? ""
+    }
+
+    static func prostredi() -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        env["CISTIC_APP"] = "1"
+        if env["LANG"] == nil { env["LANG"] = "en_US.UTF-8" }
+        return env
+    }
+
+    /// Spustí skript a vrátí celý jeho výstup.
+    static func spust(_ argumenty: [String]) async -> String {
+        let skript = cesta
+        let env = prostredi()
+        return await withCheckedContinuation { (pokracuj: CheckedContinuation<String, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let proces = Process()
+                proces.executableURL = URL(fileURLWithPath: "/bin/zsh")
+                proces.arguments = [skript] + argumenty
+                proces.environment = env
+                let roura = Pipe()
+                proces.standardOutput = roura
+                proces.standardError = FileHandle.nullDevice
+                proces.standardInput = FileHandle.nullDevice
+                do {
+                    try proces.run()
+                } catch {
+                    pokracuj.resume(returning: "")
+                    return
+                }
+                let data = roura.fileHandleForReading.readDataToEndOfFile()
+                proces.waitUntilExit()
+                pokracuj.resume(returning: String(decoding: data, as: UTF8.self))
+            }
+        }
+    }
+
+    /// Spustí skript a každý řádek výstupu hned předá dál (pro průběh úklidu).
+    static func spustPrubezne(_ argumenty: [String], radek: @escaping @MainActor (String) -> Void) async {
+        let proces = Process()
+        proces.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        proces.arguments = [cesta] + argumenty
+        proces.environment = prostredi()
+        let roura = Pipe()
+        proces.standardOutput = roura
+        proces.standardError = FileHandle.nullDevice
+        proces.standardInput = FileHandle.nullDevice
+        do {
+            try proces.run()
+        } catch {
+            await radek("Skript se nepodařilo spustit: \(error.localizedDescription)")
+            return
+        }
+        do {
+            for try await r in roura.fileHandleForReading.bytes.lines {
+                await radek(r)
+            }
+        } catch {
+            await radek("Čtení výstupu se přerušilo.")
+        }
+    }
+}
+
+// MARK: Model
+
+@MainActor
+final class Model: ObservableObject {
+    enum Stav { case hledam, cistim, hotovo }
+
+    @Published var polozky: [Polozka] = []
+    @Published var vybrane: Set<String> = []
+    @Published var stav: Stav = .hledam
+    @Published var log: [String] = []
+    @Published var volne: Int = volneMisto()
+    @Published var uvolneno: Int? = nil
+    @Published var chybiPristup = false
+    @Published var zobrazAnalyzu = false
+    @Published var analyzuji = false
+    @Published var analyza = ""
+
+    var zaneprazdneno: Bool { stav != .hotovo || analyzuji }
+    var bezpecne: [Polozka] { polozky.filter { !$0.hloubkova } }
+    var hloubkove: [Polozka] { polozky.filter { $0.hloubkova } }
+
+    var vybraneKB: Int {
+        polozky
+            .filter { vybrane.contains($0.id) && $0.kb > 0 }
+            .reduce(0) { soucet, p in soucet + p.kb }
+    }
+
+    var souhrnVyberu: String {
+        if vybrane.isEmpty { return "Nic není vybráno" }
+        return "Vybráno: \(pocetPolozek(vybrane.count)), zhruba \(lidsky(vybraneKB))"
+    }
+
+    var zpravaPotvrzeni: String {
+        let vyb = polozky.filter { vybrane.contains($0.id) }
+        var radky: [String] = []
+        for p in vyb {
+            if p.kb > 0 {
+                radky.append("• \(p.nazev) (\(lidsky(p.kb)))")
+            } else {
+                radky.append("• \(p.nazev)")
+            }
+        }
+        var text = radky.joined(separator: "\n")
+        if vyb.contains(where: { $0.id == "kos" }) {
+            text += "\n\nKoš se vysype natrvalo."
+        }
+        if vyb.contains(where: { $0.hloubkova }) {
+            text += "\n\nHloubkové položky se budou muset znovu stáhnout."
+        }
+        if vyb.contains(where: { $0.id == "tm" }) {
+            text += "\nmacOS se zeptá na heslo správce."
+        }
+        return text
+    }
+
+    func prohledat() async {
+        stav = .hledam
+        let vystup = await Skript.spust(["polozky"])
+        var nove: [Polozka] = []
+        var bezPristupu = false
+        for radek in vystup.split(separator: "\n") {
+            guard radek.hasPrefix("@@") else { continue }
+            let pole = radek.dropFirst(2)
+                .split(separator: "\t", omittingEmptySubsequences: false)
+                .map { String($0) }
+            if pole.first == "fda" {
+                bezPristupu = true
+                continue
+            }
+            guard pole.count >= 6 else { continue }
+            nove.append(Polozka(
+                id: pole[0],
+                hloubkova: pole[1] == "hloubkove",
+                kb: Int(pole[2]) ?? -1,
+                nazev: pole[3],
+                poznamka: pole[4].replacingOccurrences(of: "\u{1F}", with: "\n"),
+                zablokovana: pole[5] == "1"
+            ))
+        }
+        polozky = nove
+        chybiPristup = bezPristupu
+        vybratBezpecne()
+        volne = volneMisto()
+        stav = .hotovo
+    }
+
+    func vybratBezpecne() {
+        vybrane = Set(bezpecne.filter { !$0.zablokovana && $0.id != "kos" }.map { $0.id })
+    }
+
+    func prepni(_ p: Polozka, _ zapnuto: Bool) {
+        if zapnuto { vybrane.insert(p.id) } else { vybrane.remove(p.id) }
+    }
+
+    func vycistit() async {
+        let idcka = polozky.filter { vybrane.contains($0.id) }.map { $0.id }
+        guard !idcka.isEmpty else { return }
+        let pred = volneMisto()
+        log = []
+        uvolneno = nil
+        stav = .cistim
+        await Skript.spustPrubezne(["smaz"] + idcka) { r in
+            self.log.append(r)
+        }
+        let po = volneMisto()
+        uvolneno = max(0, po - pred)
+        await prohledat()
+    }
+
+    func analyzovat() async {
+        analyza = ""
+        analyzuji = true
+        zobrazAnalyzu = true
+        let vystup = await Skript.spust(["analyza"])
+        analyza = vystup.trimmingCharacters(in: .whitespacesAndNewlines)
+        analyzuji = false
+    }
+
+    func otevritNastaveniPristupu() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+// MARK: Aplikace
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+@main
+struct CisticApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @StateObject private var model = Model()
+
+    var body: some Scene {
+        WindowGroup("Čistič") {
+            HlavniOkno()
+                .environmentObject(model)
+                .frame(minWidth: 640, minHeight: 560)
+        }
+        .windowResizability(.contentMinSize)
+    }
+}
+
+// MARK: Okna
+
+struct HlavniOkno: View {
+    @EnvironmentObject var model: Model
+    @State private var potvrdit = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            hlavicka
+            Divider()
+            obsah
+            Divider()
+            paticka
+        }
+        .task { await model.prohledat() }
+        .sheet(isPresented: $model.zobrazAnalyzu) {
+            AnalyzaOkno().environmentObject(model)
+        }
+        .alert("Vyčistit vybrané položky?", isPresented: $potvrdit) {
+            Button("Vyčistit", role: .destructive) {
+                Task { await model.vycistit() }
+            }
+            Button("Zrušit", role: .cancel) {}
+        } message: {
+            Text(model.zpravaPotvrzeni)
+        }
+    }
+
+    var hlavicka: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Čistič").font(.title2.bold())
+                Text("Volné místo: \(lidsky(model.volne))").foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let u = model.uvolneno, u > 0 {
+                Text("Uvolněno \(lidsky(u))")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.green)
+            }
+            Button {
+                Task { await model.analyzovat() }
+            } label: {
+                Label("Analýza disku", systemImage: "chart.pie")
+            }
+            .disabled(model.zaneprazdneno)
+            Button {
+                Task { await model.prohledat() }
+            } label: {
+                Label("Prohledat", systemImage: "arrow.clockwise")
+            }
+            .disabled(model.zaneprazdneno)
+        }
+        .padding(16)
+    }
+
+    @ViewBuilder var obsah: some View {
+        switch model.stav {
+        case .hledam:
+            VStack(spacing: 12) {
+                ProgressView()
+                Text("Hledám, co jde uklidit…").foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .cistim:
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Uklízím…").fontWeight(.semibold)
+                }
+                ScrollView {
+                    Text(model.log.joined(separator: "\n"))
+                        .font(.system(.callout, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+                .defaultScrollAnchor(.bottom)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        case .hotovo:
+            seznam
+        }
+    }
+
+    var seznam: some View {
+        List {
+            if model.chybiPristup {
+                Section {
+                    HStack(spacing: 10) {
+                        Image(systemName: "lock.shield").foregroundStyle(.orange)
+                        Text("Čistič nemá plný přístup k disku, takže koš a pár dalších míst nevidí.")
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button("Otevřít nastavení") { model.otevritNastaveniPristupu() }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            if model.polozky.isEmpty {
+                Text("Není co uklízet.")
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 8)
+            }
+            if !model.bezpecne.isEmpty {
+                Section {
+                    ForEach(model.bezpecne) { p in
+                        RadekPolozky(polozka: p)
+                    }
+                } header: {
+                    Text("Bezpečný úklid · všechno se samo vytvoří znovu")
+                }
+            }
+            if !model.hloubkove.isEmpty {
+                Section {
+                    ForEach(model.hloubkove) { p in
+                        RadekPolozky(polozka: p)
+                    }
+                } header: {
+                    Text("Hloubkový úklid · tyhle věci se budou muset znovu stáhnout")
+                }
+            }
+        }
+        .listStyle(.inset)
+    }
+
+    var paticka: some View {
+        HStack(spacing: 12) {
+            Text(model.souhrnVyberu).foregroundStyle(.secondary)
+            Spacer()
+            Button("Vybrat bezpečné") { model.vybratBezpecne() }
+                .disabled(model.zaneprazdneno)
+            Button {
+                potvrdit = true
+            } label: {
+                Text("Vyčistit vybrané").frame(minWidth: 120)
+            }
+            .buttonStyle(.borderedProminent)
+            .keyboardShortcut(.defaultAction)
+            .disabled(model.vybrane.isEmpty || model.zaneprazdneno)
+        }
+        .padding(16)
+    }
+}
+
+struct RadekPolozky: View {
+    @EnvironmentObject var model: Model
+    let polozka: Polozka
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Toggle("", isOn: Binding(
+                get: { model.vybrane.contains(polozka.id) },
+                set: { zapnuto in model.prepni(polozka, zapnuto) }
+            ))
+            .toggleStyle(.checkbox)
+            .labelsHidden()
+            .disabled(polozka.zablokovana || model.zaneprazdneno)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(polozka.nazev).fontWeight(.medium)
+                if !polozka.poznamka.isEmpty {
+                    Text(polozka.poznamka)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 12)
+            Text(lidsky(polozka.kb))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+        .opacity(polozka.zablokovana ? 0.5 : 1)
+    }
+}
+
+struct AnalyzaOkno: View {
+    @EnvironmentObject var model: Model
+    @Environment(\.dismiss) private var zavrit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Analýza disku").font(.title3.bold())
+                Spacer()
+                Button("Zavřít") { zavrit() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            if model.analyzuji {
+                VStack(spacing: 12) {
+                    ProgressView()
+                    Text("Počítám, u plného disku to může trvat i pár minut…")
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    Text(model.analyza)
+                        .font(.system(.callout, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 660, minHeight: 540)
+    }
+}
