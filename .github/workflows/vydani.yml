@@ -1,0 +1,39 @@
+name: Sestavení a vydání
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sestavit:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sestavit aplikaci
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERZE="${GITHUB_REF_NAME#v}"
+          else
+            VERZE="0.0.${GITHUB_RUN_NUMBER}"
+          fi
+          VERZE="$VERZE" zsh sestav.sh --zip
+
+      - name: Uložit sestavenou aplikaci
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cistic
+          path: build/Cistic.zip
+
+      - name: Vytvořit vydání
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/Cistic.zip \
+            --title "Čistič $GITHUB_REF_NAME" \
+            --notes-file .github/poznamky-k-vydani.md

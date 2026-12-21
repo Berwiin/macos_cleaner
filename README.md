@@ -13,15 +13,29 @@ zaškrtnout, vyčistí je a ukáže, kolik místa se uvolnilo. Umí i analýzu d
 
 ### Instalace
 
-Potřebuješ macOS 14 nebo novější a Xcode nebo Command Line Tools.
+Funguje na macOS 14 a novějším, na Apple Silicon i Intelu.
+
+**Jedním příkazem v Terminálu** (doporučeno):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Berwiin/macos_cleaner/main/install.sh | zsh
+```
+
+Stáhne hotovou aplikaci, nainstaluje ji do Aplikací a spustí. Xcode není potřeba
+a macOS ji nebude blokovat.
+
+**Stažením:** v sekci [Releases](https://github.com/Berwiin/macos_cleaner/releases/latest)
+stáhni `Cistic.zip`, rozbal ho a přetáhni Čistič do Aplikací. Aplikace není
+podepsaná u Applu, takže ji macOS napoprvé zablokuje. Povolíš ji v Nastavení
+systému › Soukromí a zabezpečení › tlačítko Přesto otevřít.
+
+**Ze zdrojového kódu** (potřebuješ Xcode nebo Command Line Tools):
 
 ```bash
 git clone https://github.com/Berwiin/macos_cleaner.git
 cd macos_cleaner
 zsh sestav.sh
 ```
-
-Skript aplikaci přeloží, nainstaluje do Aplikací, dá na plochu zástupce a spustí ji.
 
 Doporučuji dát aplikaci plný přístup k disku: Nastavení systému › Soukromí a
 zabezpečení › Plný přístup k disku › Čistič. Bez toho nevidí koš a pár dalších
@@ -37,10 +51,10 @@ zsh cistic.sh analyza    # podrobný přehled toho, co na disku zabírá místo
 zsh cistic.sh pomoc      # nápověda
 ```
 
-Zkratka `cistic` v Terminálu:
+Když máš nainstalovanou aplikaci, skript je v ní a zkratku `cistic` si nastavíš takhle:
 
 ```bash
-echo "alias cistic=\"zsh $PWD/cistic.sh\"" >> ~/.zshrc && source ~/.zshrc
+echo 'alias cistic="zsh /Applications/Čistič.app/Contents/Resources/cistic.sh"' >> ~/.zshrc && source ~/.zshrc
 ```
 
 ## Co uklízí
@@ -62,4 +76,14 @@ složky `node_modules`, Docker a lokální snímky Time Machine.
 | `cistic.sh` | skript, který dělá všechnu práci |
 | `Cistic.swift` | zdrojový kód aplikace |
 | `ikona.swift` | nakreslí ikonu aplikace |
-| `sestav.sh` | sestaví a nainstaluje aplikaci |
+| `sestav.sh` | sestaví a nainstaluje aplikaci ze zdrojového kódu |
+| `install.sh` | stáhne a nainstaluje hotovou aplikaci |
+| `.github/workflows/vydani.yml` | GitHub sestaví aplikaci a přiloží ji k vydání |
+
+## Nové vydání
+
+Stačí poslat štítek verze, zbytek udělá GitHub:
+
+```bash
+git tag v1.1.0 && git push origin v1.1.0
+```
