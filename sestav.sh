@@ -12,12 +12,16 @@
 set -e
 cd "${0:A:h}"
 
+# Čeština nebo angličtina podle jazyka systému / Czech or English by system language
+l=${CISTIC_LANG:-$(defaults read -g AppleLanguages 2>/dev/null | sed -n '2p' | tr -d ' ",')}
+t() { if [[ $l == cs* ]]; then print -rn -- "$1"; else print -rn -- "$2"; fi; }
+
 JEN_ZIP=0
 [[ ${1:-} == --zip ]] && JEN_ZIP=1
 VERZE=${VERZE:-1.0.0}
 
 if ! xcrun -sdk macosx --show-sdk-path >/dev/null 2>&1; then
-  print "Chybí Xcode nebo Command Line Tools. Nainstaluješ je příkazem: xcode-select --install"
+  print "$(t "Chybí Xcode nebo Command Line Tools. Nainstaluješ je příkazem:" "Xcode or Command Line Tools are missing. Install them with:") xcode-select --install"
   exit 1
 fi
 
@@ -28,7 +32,7 @@ B="$BUILD/$NAZEV"
 rm -rf "$BUILD"
 mkdir -p "$B/Contents/MacOS" "$B/Contents/Resources" "$BUILD/bin"
 
-print "1/4  Překládám aplikaci pro Apple Silicon i Intel, chvíli to potrvá…"
+print "1/4  $(t "Překládám aplikaci pro Apple Silicon i Intel, chvíli to potrvá…" "Compiling the app for Apple Silicon and Intel, this takes a moment…")"
 for arch in arm64 x86_64; do
   xcrun -sdk macosx swiftc -O -swift-version 5 -parse-as-library \
     -target "$arch-apple-macos14.0" \
@@ -52,7 +56,9 @@ cat > "$B/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key>          <string>APPL</string>
   <key>CFBundleShortVersionString</key>   <string>$VERZE</string>
   <key>CFBundleVersion</key>              <string>$VERZE</string>
-  <key>CFBundleDevelopmentRegion</key>    <string>cs</string>
+  <key>CFBundleDevelopmentRegion</key>    <string>en</string>
+  <key>CFBundleLocalizations</key>        <array><string>en</string><string>cs</string></array>
+  <key>LSHasLocalizedDisplayName</key>    <true/>
   <key>LSMinimumSystemVersion</key>       <string>14.0</string>
   <key>LSApplicationCategoryType</key>    <string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key>      <true/>
@@ -60,7 +66,12 @@ cat > "$B/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-print "2/4  Kreslím ikonu…"
+# Název aplikace ve Finderu: Čistič česky, Cleaner anglicky
+mkdir -p "$B/Contents/Resources/cs.lproj" "$B/Contents/Resources/en.lproj"
+print 'CFBundleName = "Čistič";\nCFBundleDisplayName = "Čistič";' > "$B/Contents/Resources/cs.lproj/InfoPlist.strings"
+print 'CFBundleName = "Cleaner";\nCFBundleDisplayName = "Cleaner";' > "$B/Contents/Resources/en.lproj/InfoPlist.strings"
+
+print "2/4  $(t "Kreslím ikonu…" "Drawing the icon…")"
 udelej_ikonu() {
   xcrun swift ikona.swift "$BUILD/ikona.png" >/dev/null 2>&1 || return 1
   mkdir -p "$BUILD/AppIcon.iconset" || return 1
@@ -71,17 +82,17 @@ udelej_ikonu() {
   done
   iconutil -c icns "$BUILD/AppIcon.iconset" -o "$B/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || return 1
 }
-udelej_ikonu || print "     Ikona se nepovedla, aplikace bude mít výchozí."
+udelej_ikonu || print "     $(t "Ikona se nepovedla, aplikace bude mít výchozí." "The icon failed, the app will use the default one.")"
 
-print "3/4  Podepisuji…"
+print "3/4  $(t "Podepisuji…" "Signing…")"
 xattr -cr "$B" 2>/dev/null || true
 codesign --force --deep --sign - "$B"
 
 if (( JEN_ZIP )); then
-  print "4/4  Balím do ZIPu…"
+  print "4/4  $(t "Balím do ZIPu…" "Zipping…")"
   ditto -c -k --sequesterRsrc --keepParent "$B" "$BUILD/Cistic.zip"
   print ""
-  print "Hotovo: $BUILD/Cistic.zip"
+  print "$(t Hotovo Done): $BUILD/Cistic.zip"
   exit 0
 fi
 
@@ -93,7 +104,7 @@ else
 fi
 APP="$CIL/$NAZEV"
 
-print "4/4  Instaluji do $CIL…"
+print "4/4  $(t "Instaluji do" "Installing to") $CIL…"
 pkill -x Cistic 2>/dev/null || true
 sleep 0.5
 [[ $APP == */"$NAZEV" ]] && rm -rf "$APP"
@@ -102,11 +113,11 @@ rm -rf "$BUILD"
 touch "$APP"
 
 # Zástupce na ploše
-ZASTUPCE="$HOME/Desktop/Čistič"
+ZASTUPCE="$HOME/Desktop/$(t Čistič Cleaner)"
 if [[ -L $ZASTUPCE || ! -e $ZASTUPCE ]]; then
   ln -sfn "$APP" "$ZASTUPCE"
 fi
 
 print ""
-print "Hotovo. Čistič je v $CIL, zástupce máš na ploše a aplikace se právě spouští."
+print "$(t "Hotovo. Čistič je v $CIL, zástupce máš na ploše a aplikace se právě spouští." "Done. Cleaner is in $CIL, there's a shortcut on your Desktop and the app is starting.")"
 open "$APP"

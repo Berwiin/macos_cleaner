@@ -18,6 +18,11 @@
 #    cistic polozky    vypíše položky k úklidu, jedna na řádek
 #    cistic smaz ID…   uklidí jen vybrané položky, na nic se neptá
 #
+#  Jazyk / Language:
+#    Čeština nebo angličtina podle jazyka systému. Ručně: cistic --en nebo cistic --cs,
+#    případně proměnná CISTIC_LANG=en / CISTIC_LANG=cs.
+#    English commands work too: preview, auto, analyze, help.
+#
 #  Bezpečnost:
 #    Maže jen uvnitř tvé domovské složky, systémové soubory nemění.
 #    Hlavní složky (Plocha, Dokumenty, Obrázky a další) nesmaže nikdy.
@@ -44,7 +49,26 @@ else
   B='' D='' G='' Y='' R='' C='' N=''
 fi
 
-trap 'print; print -r -- "Přerušeno."; exit 130' INT
+# Jazyk: CISTIC_LANG, přepínač --en/--cs, jinak podle jazyka systému.
+case ${1:-} in
+  --en) CISTIC_LANG=en; shift ;;
+  --cs) CISTIC_LANG=cs; shift ;;
+esac
+jazyk() {
+  local l=${CISTIC_LANG:-}
+  if [[ -z $l ]]; then
+    l=$(defaults read -g AppleLanguages 2>/dev/null | sed -n '2p' | tr -d ' ",')
+    [[ -z $l ]] && l=${LC_ALL:-${LANG:-en}}
+  fi
+  if [[ $l == cs* ]]; then print cs; else print en; fi
+}
+UI=$(jazyk)
+if [[ $UI == cs ]]; then DEC=','; else DEC='.'; fi
+
+# Text v aktuálním jazyce: t "česky" "english"
+t() { if [[ $UI == cs ]]; then print -rn -- "$1"; else print -rn -- "$2"; fi; }
+
+trap 'print; print -r -- "$(t "Přerušeno." "Interrupted.")"; exit 130' INT
 
 
 ### Pomocné funkce
@@ -65,7 +89,7 @@ human() {
   local k=${1:-0} t
   if (( k >= 1048576 )); then
     t=$(( (k * 10 + 524288) / 1048576 ))
-    print -rn -- "$(( t / 10 )),$(( t % 10 )) GB"
+    print -rn -- "$(( t / 10 ))$DEC$(( t % 10 )) GB"
   elif (( k >= 1024 )); then
     print -rn -- "$(( (k + 512) / 1024 )) MB"
   else
@@ -122,7 +146,7 @@ section() {
 ask() {
   (( AUTO )) && return 0
   local odp
-  print -rn -- "  ${Y}$1${N} [a/N] "
+  print -rn -- "  ${Y}$1${N} $(t '[a/N]' '[y/N]') "
   read -r odp || return 1
   [[ $odp == [aAyY]* ]]
 }
@@ -132,12 +156,12 @@ safe_rm() {
   local p
   for p in "$@"; do
     if [[ -z $p || $p != "$HOME"/?* || $p == *'/../'* || $p == */.. ]]; then
-      print -r -- "  ${R}Přeskakuji podezřelou cestu: $p${N}"
+      print -r -- "  ${R}$(t "Přeskakuji podezřelou cestu" "Skipping suspicious path"): $p${N}"
       continue
     fi
     case ${p%/} in
       "$HOME"/(Library|Documents|Desktop|Downloads|Pictures|Movies|Music|Applications|Developer|Public|Scripts))
-        print -r -- "  ${R}Hlavní složku nemažu: $p${N}"
+        print -r -- "  ${R}$(t "Hlavní složku nemažu" "Not deleting a main folder"): $p${N}"
         continue
         ;;
     esac
@@ -185,7 +209,7 @@ offer() {
       want "$id" || return 0
       print -r -- "• $name, $(human $size)"
       "$@"
-      print -r -- "  ✓ hotovo"
+      print -r -- "  ✓ $(t hotovo done)"
       return 0
       ;;
   esac
@@ -194,11 +218,11 @@ offer() {
   [[ -n $note ]] && print -r -- "  ${D}${note}${N}"
   (( FOUND += size ))
   (( DRY )) && return 0
-  if ask "Smazat?"; then
+  if ask "$(t "Smazat?" "Delete?")"; then
     "$@"
-    print -r -- "  ${G}✓ hotovo${N}"
+    print -r -- "  ${G}✓ $(t hotovo done)${N}"
   else
-    print -r -- "  ${D}přeskočeno${N}"
+    print -r -- "  ${D}$(t přeskočeno skipped)${N}"
   fi
 }
 
@@ -212,8 +236,8 @@ has_simctl() {
 check_fda() {
   if [[ -d $HOME/Library/Safari ]] && ! ls "$HOME/Library/Safari" >/dev/null 2>&1; then
     [[ $MODE == list ]] && { print -r -- "@@fda"; return 0; }
-    print -r -- "${Y}Terminál nemá plný přístup k disku, takže koš a pár dalších míst neuvidím.${N}"
-    print -r -- "${D}Zapneš ho v Nastavení systému › Soukromí a zabezpečení › Plný přístup k disku.${N}"
+    print -r -- "${Y}$(t "Terminál nemá plný přístup k disku, takže koš a pár dalších míst neuvidím." "Terminal doesn't have Full Disk Access, so I can't see the Trash and a few other places.")${N}"
+    print -r -- "${D}$(t "Zapneš ho v Nastavení systému › Soukromí a zabezpečení › Plný přístup k disku." "Turn it on in System Settings › Privacy & Security › Full Disk Access.")${N}"
   fi
 }
 
@@ -235,28 +259,29 @@ step_brew() {
   local line k=0
   line=$(brew cleanup --prune=all -n 2>/dev/null | grep -i 'free approximately' | tail -n 1)
   [[ $line =~ 'approximately ([0-9.]+) ?([KMGT]?B)' ]] && k=$(to_kb $match[1] $match[2])
-  offer brew "Homebrew: staré verze a stažené balíčky" $k "Nainstalované programy zůstanou." brew_clean
+  offer brew "$(t "Homebrew: staré verze a stažené balíčky" "Homebrew: old versions and downloads")" $k \
+    "$(t "Nainstalované programy zůstanou." "Installed programs stay.")" brew_clean
 }
 brew_clean() { brew cleanup --prune=all >/dev/null 2>&1; }
 
 step_npm() {
   skip npm && return 0
   command -v npm >/dev/null 2>&1 || return 0
-  offer npm "Cache npm" $(kb "$HOME/.npm/_cacache") "" npm_clean
+  offer npm "$(t "Cache npm" "npm cache")" $(kb "$HOME/.npm/_cacache") "" npm_clean
 }
 npm_clean() { npm cache clean --force >/dev/null 2>&1; }
 
 step_caches() {
   skip cache && return 0
   local c=$HOME/Library/Caches
-  offer cache "Mezipaměti aplikací" $(kb "$c") \
-    "Aplikace si je vytvoří znovu. Nejvíc zabírá:"$'\n'"$(top_in "$c" 5)" \
+  offer cache "$(t "Mezipaměti aplikací" "App caches")" $(kb "$c") \
+    "$(t "Aplikace si je vytvoří znovu. Nejvíc zabírá:" "Apps recreate them. Largest:")"$'\n'"$(top_in "$c" 5)" \
     empty_dir "$c"
 }
 
 step_logs() {
   skip logy && return 0
-  offer logy "Logy a hlášení o pádech" $(kb "$HOME/Library/Logs") "" empty_dir "$HOME/Library/Logs"
+  offer logy "$(t "Logy a hlášení o pádech" "Logs and crash reports")" $(kb "$HOME/Library/Logs") "" empty_dir "$HOME/Library/Logs"
 }
 
 step_xcode() {
@@ -264,8 +289,8 @@ step_xcode() {
   local dev=$HOME/Library/Developer
   local -a p
   p=("$dev/Xcode/DerivedData" "$dev"/Xcode/*DeviceSupport(N/) "$dev/CoreSimulator/Caches")
-  offer xcode "Xcode: mezivýsledky buildů a podpora zařízení" $(kb "${p[@]}") \
-    "Xcode si je vytvoří znovu. Po připojení iPhonu bude chvíli připravovat zařízení." \
+  offer xcode "$(t "Xcode: mezivýsledky buildů a podpora zařízení" "Xcode: build data and device support")" $(kb "${p[@]}") \
+    "$(t "Xcode si je vytvoří znovu. Po připojení iPhonu bude chvíli připravovat zařízení." "Xcode recreates them. After you connect your iPhone it takes a while to prepare it.")" \
     xcode_clean
 }
 xcode_clean() {
@@ -283,7 +308,8 @@ step_vscode() {
   [[ -d $v ]] || return 0
   local -a p
   p=("$v/Cache" "$v/CachedData" "$v/CachedExtensionVSIXs" "$v/Code Cache" "$v/GPUCache" "$v/logs")
-  offer vscode "VS Code: mezipaměti" $(kb "${p[@]}") "Před smazáním zavři VS Code." safe_rm "${p[@]}"
+  offer vscode "$(t "VS Code: mezipaměti" "VS Code: caches")" $(kb "${p[@]}") \
+    "$(t "Před smazáním zavři VS Code." "Quit VS Code before deleting.")" safe_rm "${p[@]}"
 }
 
 step_flutter_builds() {
@@ -300,8 +326,8 @@ step_flutter_builds() {
     (( total += k ))
     list+=$'\n'"$(printf '    %9s  %s' "$(human $k)" "$(short "$dir")")"
   done
-  offer flutter "Buildy Flutter projektů (${#FL_DIRS})" $total \
-    "Složky build a .dart_tool, při dalším spuštění projektu se vytvoří znovu.$list" \
+  offer flutter "$(t "Buildy Flutter projektů" "Flutter project builds") (${#FL_DIRS})" $total \
+    "$(t "Složky build a .dart_tool, při dalším spuštění projektu se vytvoří znovu." "The build and .dart_tool folders, recreated the next time you run the project.")$list" \
     flutter_clean
 }
 flutter_clean() {
@@ -312,13 +338,15 @@ flutter_clean() {
 step_mail() {
   skip mail && return 0
   local m="$HOME/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"
-  offer mail "Otevřené přílohy z Mailu" $(kb "$m") "Jen kopie, originály zůstanou ve zprávách." empty_dir "$m"
+  offer mail "$(t "Otevřené přílohy z Mailu" "Opened Mail attachments")" $(kb "$m") \
+    "$(t "Jen kopie, originály zůstanou ve zprávách." "Only copies, the originals stay in your messages.")" empty_dir "$m"
 }
 
 step_trash() {
   (( AUTO )) && return 0
   skip kos && return 0
-  offer kos "Koš" $(kb "$HOME/.Trash") "Smaže soubory v koši natrvalo." empty_dir "$HOME/.Trash"
+  offer kos "$(t "Koš" "Trash")" $(kb "$HOME/.Trash") \
+    "$(t "Smaže soubory v koši natrvalo." "Permanently deletes the files in the Trash.")" empty_dir "$HOME/.Trash"
 }
 
 
@@ -341,7 +369,7 @@ step_fusion() {
   if (( ${#keep} == 0 )); then
     if [[ $MODE == tty ]]; then
       print
-      print -r -- "  ${D}Autodesk Fusion: nepoznám aktivní verzi, takže nic nemažu.${N}"
+      print -r -- "  ${D}$(t "Autodesk Fusion: nepoznám aktivní verzi, takže nic nemažu." "Autodesk Fusion: can't tell the active version, so nothing is deleted.")${N}"
     fi
     return 0
   fi
@@ -355,19 +383,19 @@ step_fusion() {
   if pgrep -f 'Autodesk Fusion.app/Contents/MacOS' >/dev/null 2>&1; then
     case $MODE in
       list)
-        emit fusion $(kb "${old[@]}") "Staré verze Autodesk Fusion (${#old})" "Fusion právě běží. Zavři ho a prohledej znovu." 1
+        emit fusion $(kb "${old[@]}") "$(t "Staré verze Autodesk Fusion" "Old Autodesk Fusion versions") (${#old})" "$(t "Fusion právě běží. Zavři ho a prohledej znovu." "Fusion is running. Quit it and scan again.")" 1
         return 0 ;;
       clean)
-        print -r -- "• Autodesk Fusion běží, staré verze jsem nechal."
+        print -r -- "• $(t "Autodesk Fusion běží, staré verze jsem nechal." "Autodesk Fusion is running, old versions were left alone.")"
         return 0 ;;
     esac
     print
-    print -r -- "  ${B}Staré verze Autodesk Fusion${N}   ${C}$(human $(kb "${old[@]}"))${N}"
-    print -r -- "  ${Y}Fusion právě běží. Zavři ho a spusť čistič znovu.${N}"
+    print -r -- "  ${B}$(t "Staré verze Autodesk Fusion" "Old Autodesk Fusion versions")${N}   ${C}$(human $(kb "${old[@]}"))${N}"
+    print -r -- "  ${Y}$(t "Fusion právě běží. Zavři ho a spusť čistič znovu." "Fusion is running. Quit it and run the cleaner again.")${N}"
     return 0
   fi
-  offer fusion "Staré verze Autodesk Fusion (${#old})" $(kb "${old[@]}") \
-    "Aktivní verze ${keep[1][1,8]} zůstane, smažu jen ty starší." \
+  offer fusion "$(t "Staré verze Autodesk Fusion" "Old Autodesk Fusion versions") (${#old})" $(kb "${old[@]}") \
+    "$(t "Aktivní verze ${keep[1][1,8]} zůstane, smažu jen ty starší." "The active version ${keep[1][1,8]} stays, only older ones are deleted.")" \
     safe_rm "${old[@]}"
 }
 
@@ -376,7 +404,7 @@ sim_total() {
   local l
   for l in ${(f)"$(xcrun simctl runtime list 2>/dev/null)"}; do
     if [[ $l == *'Total Disk Images'* && $l =~ '\(([0-9.]+) ?([KMGT])B?\)' ]]; then
-      print -rn -- "${match[1]/./,} ${match[2]}B"
+      print -rn -- "${match[1]/./$DEC} ${match[2]}B"
       return 0
     fi
   done
@@ -399,36 +427,37 @@ step_sims() {
   case $MODE in
     list)
       for (( i = 1; i <= ${#ids}; i++ )); do
-        emit "sim:${ids[i]}" -1 "Simulátor ${names[i]}" "Všechny simulátory dohromady zabírají ${total:-hodně místa}. Pro vývoj si nech aspoň jeden."
+        emit "sim:${ids[i]}" -1 "$(t Simulátor Simulator) ${names[i]}" \
+          "$(t "Všechny simulátory dohromady zabírají ${total:-hodně místa}. Pro vývoj si nech aspoň jeden." "All simulators together take up ${total:-a lot of space}. Keep at least one for development.")"
       done
       return 0 ;;
     clean)
       for (( i = 1; i <= ${#ids}; i++ )); do
         want "sim:${ids[i]}" || continue
-        print -r -- "• Simulátor ${names[i]}"
+        print -r -- "• $(t Simulátor Simulator) ${names[i]}"
         if xcrun simctl runtime delete "${ids[i]}" >/dev/null 2>&1; then
-          print -r -- "  ✓ smazáno"
+          print -r -- "  ✓ $(t smazáno deleted)"
         else
-          print -r -- "  nepodařilo se, zkus to v Xcode › Settings › Components"
+          print -r -- "  $(t "nepodařilo se, zkus to v Xcode › Settings › Components" "failed, try Xcode › Settings › Components")"
         fi
       done
       return 0 ;;
   esac
   print
-  print -r -- "  ${B}Simulátory iOS a dalších systémů${N}   ${C}${total}${N}"
+  print -r -- "  ${B}$(t "Simulátory iOS a dalších systémů" "iOS and other simulators")${N}   ${C}${total}${N}"
   for (( i = 1; i <= ${#ids}; i++ )); do
     print -r -- "    $i)  ${names[i]}"
   done
-  print -r -- "  ${D}Smaž hlavně starší nebo zdvojené verze. Pro vývoj si nech aspoň jednu.${N}"
+  print -r -- "  ${D}$(t "Smaž hlavně starší nebo zdvojené verze. Pro vývoj si nech aspoň jednu." "Delete mainly older or duplicate versions. Keep at least one for development.")${N}"
   (( DRY )) && return 0
-  print -rn -- "  ${Y}Napiš čísla ke smazání (třeba 1 2), nebo jen Enter:${N} "
+  print -rn -- "  ${Y}$(t "Napiš čísla ke smazání (třeba 1 2), nebo jen Enter:" "Type the numbers to delete (e.g. 1 2), or just press Enter:")${N} "
   read -r sel || return 0
   for i in ${=sel//,/ }; do
     [[ $i == <-> ]] && (( i >= 1 && i <= ${#ids} )) || continue
     if xcrun simctl runtime delete "${ids[i]}" >/dev/null 2>&1; then
-      print -r -- "  ${G}✓ smazáno: ${names[i]}${N}"
+      print -r -- "  ${G}✓ $(t smazáno deleted): ${names[i]}${N}"
     else
-      print -r -- "  ${R}Nepodařilo se smazat ${names[i]}. Zkus to v Xcode › Settings › Components.${N}"
+      print -r -- "  ${R}$(t "Nepodařilo se smazat ${names[i]}. Zkus to v Xcode › Settings › Components." "Couldn't delete ${names[i]}. Try Xcode › Settings › Components.")${N}"
     fi
   done
 }
@@ -436,7 +465,8 @@ step_sims() {
 step_garmin() {
   skip garmin && return 0
   local m="$HOME/Library/Application Support/Garmin/Express/UniversalMaps"
-  offer garmin "Mapy Garmin Express" $(kb "$m") "Kopie map v počítači. Mapy nahrané v hodinkách zůstanou." safe_rm "$m"
+  offer garmin "$(t "Mapy Garmin Express" "Garmin Express maps")" $(kb "$m") \
+    "$(t "Kopie map v počítači. Mapy nahrané v hodinkách zůstanou." "Copies of maps on this Mac. Maps on your watch stay.")" safe_rm "$m"
 }
 
 step_pub() {
@@ -444,32 +474,32 @@ step_pub() {
   local pc=${PUB_CACHE:-$HOME/.pub-cache}
   local -a p
   p=("$pc/hosted" "$pc/hosted-hashes" "$pc/git" "$pc/_temp")
-  offer pub "Balíčky Flutteru a Dartu (pub cache)" $(kb "${p[@]}") \
-    "Stáhnou se znovu při příštím flutter pub get nebo buildu." \
+  offer pub "$(t "Balíčky Flutteru a Dartu (pub cache)" "Flutter and Dart packages (pub cache)")" $(kb "${p[@]}") \
+    "$(t "Stáhnou se znovu při příštím flutter pub get nebo buildu." "Downloaded again on the next flutter pub get or build.")" \
     safe_rm "${p[@]}"
 }
 
 step_gradle() {
   skip gradle && return 0
   local g=$HOME/.gradle
-  offer gradle "Gradle (Android buildy)" $(kb "$g/caches" "$g/wrapper/dists") \
-    "Při dalším Android buildu se potřebné části stáhnou znovu." \
+  offer gradle "$(t "Gradle (Android buildy)" "Gradle (Android builds)")" $(kb "$g/caches" "$g/wrapper/dists") \
+    "$(t "Při dalším Android buildu se potřebné části stáhnou znovu." "The needed parts are downloaded again on the next Android build.")" \
     safe_rm "$g/caches" "$g/wrapper/dists"
 }
 
 step_archives() {
   skip archivy && return 0
   local a="$HOME/Library/Developer/Xcode/Archives"
-  offer archivy "Archivy Xcode" $(kb "$a") \
-    "Potřebuješ je jen k odeslání aplikace do App Store nebo k rozboru pádů." \
+  offer archivy "$(t "Archivy Xcode" "Xcode archives")" $(kb "$a") \
+    "$(t "Potřebuješ je jen k odeslání aplikace do App Store nebo k rozboru pádů." "You only need them to submit an app to the App Store or to analyze crashes.")" \
     empty_dir "$a"
 }
 
 step_dotcache() {
   skip dotcache && return 0
   local c="$HOME/.cache"
-  offer dotcache "Složka ~/.cache (nástroje z příkazové řádky)" $(kb "$c") \
-    "Nejvíc zabírá (zkontroluj, jestli tam nemáš stažené AI modely):"$'\n'"$(top_in "$c" 5)" \
+  offer dotcache "$(t "Složka ~/.cache (nástroje z příkazové řádky)" "The ~/.cache folder (command line tools)")" $(kb "$c") \
+    "$(t "Nejvíc zabírá (zkontroluj, jestli tam nemáš stažené AI modely):" "Largest (check that you don't keep downloaded AI models there):")"$'\n'"$(top_in "$c" 5)" \
     empty_dir "$c"
 }
 
@@ -486,8 +516,8 @@ step_node_modules() {
     (( total += k ))
     list+=$'\n'"$(printf '    %9s  %s' "$(human $k)" "$(short "$d")")"
   done
-  offer node "Složky node_modules v projektech (${#NM_DIRS})" $total \
-    "Obnovíš je příkazem npm install v daném projektu.$list" \
+  offer node "$(t "Složky node_modules v projektech" "node_modules folders in projects") (${#NM_DIRS})" $total \
+    "$(t "Obnovíš je příkazem npm install v daném projektu." "Restore them with npm install in the project.")$list" \
     safe_rm "${NM_DIRS[@]}"
 }
 
@@ -497,21 +527,21 @@ step_docker() {
   docker info >/dev/null 2>&1 || return 0
   case $MODE in
     list)
-      emit docker -1 "Docker: nepoužívané obrazy, kontejnery a cache" "Data ve volumes zůstanou."
+      emit docker -1 "$(t "Docker: nepoužívané obrazy, kontejnery a cache" "Docker: unused images, containers and cache")" "$(t "Data ve volumes zůstanou." "Data in volumes stays.")"
       return 0 ;;
     clean)
       print -r -- "• Docker"
       docker system prune -af >/dev/null 2>&1
-      print -r -- "  ✓ hotovo"
+      print -r -- "  ✓ $(t hotovo done)"
       return 0 ;;
   esac
   print
-  print -r -- "  ${B}Docker: nepoužívané obrazy, kontejnery a cache${N}"
+  print -r -- "  ${B}$(t "Docker: nepoužívané obrazy, kontejnery a cache" "Docker: unused images, containers and cache")${N}"
   docker system df 2>/dev/null | sed 's/^/    /'
   (( DRY )) && return 0
-  if ask "Smazat nepoužívané? Data ve volumes zůstanou."; then
+  if ask "$(t "Smazat nepoužívané? Data ve volumes zůstanou." "Delete unused? Data in volumes stays.")"; then
     docker system prune -af >/dev/null 2>&1
-    print -r -- "  ${G}✓ hotovo${N}"
+    print -r -- "  ${G}✓ $(t hotovo done)${N}"
   fi
 }
 
@@ -523,23 +553,23 @@ step_tm() {
   [[ $n == <-> ]] && (( n > 0 )) || return 0
   case $MODE in
     list)
-      emit tm -1 "Lokální snímky Time Machine ($n)" "macOS je maže sám, když dochází místo. Smazání chce heslo správce."
+      emit tm -1 "$(t "Lokální snímky Time Machine" "Local Time Machine snapshots") ($n)" "$(t "macOS je maže sám, když dochází místo. Smazání chce heslo správce." "macOS deletes them on its own when space runs low. Deleting needs an administrator password.")"
       return 0 ;;
     clean)
-      print -r -- "• Lokální snímky Time Machine"
+      print -r -- "• $(t "Lokální snímky Time Machine" "Local Time Machine snapshots")"
       if osascript -e 'do shell script "/usr/bin/tmutil thinlocalsnapshots / 999999999999 4" with administrator privileges' >/dev/null 2>&1; then
-        print -r -- "  ✓ hotovo"
+        print -r -- "  ✓ $(t hotovo done)"
       else
-        print -r -- "  přeskočeno, heslo správce nebylo zadáno"
+        print -r -- "  $(t "přeskočeno, heslo správce nebylo zadáno" "skipped, no administrator password was entered")"
       fi
       return 0 ;;
   esac
   print
-  print -r -- "  ${B}Lokální snímky Time Machine${N}   ${C}$n ks${N}"
-  print -r -- "  ${D}macOS je maže sám, když dochází místo. Smazání chce heslo správce.${N}"
+  print -r -- "  ${B}$(t "Lokální snímky Time Machine" "Local Time Machine snapshots")${N}   ${C}$n${N}"
+  print -r -- "  ${D}$(t "macOS je maže sám, když dochází místo. Smazání chce heslo správce." "macOS deletes them on its own when space runs low. Deleting needs an administrator password.")${N}"
   (( DRY )) && return 0
-  if ask "Smazat?"; then
-    sudo tmutil thinlocalsnapshots / 999999999999 4 >/dev/null 2>&1 && print -r -- "  ${G}✓ hotovo${N}"
+  if ask "$(t "Smazat?" "Delete?")"; then
+    sudo tmutil thinlocalsnapshots / 999999999999 4 >/dev/null 2>&1 && print -r -- "  ${G}✓ $(t hotovo done)${N}"
   fi
 }
 
@@ -565,8 +595,8 @@ stroj() {
   LEVEL=hloubkove
   deep_steps
   if [[ $MODE == clean ]]; then
-    (( PERM_ERR )) && print -r -- "Pár souborů chrání systém nebo je právě používá aplikace, ty jsem přeskočil."
-    print -r -- "Hotovo."
+    (( PERM_ERR )) && print -r -- "$(t "Pár souborů chrání systém nebo je právě používá aplikace, ty jsem přeskočil." "A few files are protected by the system or in use by an app, so they were skipped.")"
+    print -r -- "$(t Hotovo. Done.)"
   fi
   return 0
 }
@@ -575,25 +605,25 @@ uklid() {
   local start end diff
   find_roots
   start=$(free_kb)
-  print -r -- "${B}Čistič pro Mac${N}"
-  print -r -- "Volné místo: ${B}$(human $start)${N}"
+  print -r -- "${B}$(t "Čistič pro Mac" "Cleaner for Mac")${N}"
+  print -r -- "$(t "Volné místo" "Free space"): ${B}$(human $start)${N}"
   if (( DRY )); then
-    print -r -- "${D}Režim náhledu: jen počítám, nic nemažu.${N}"
+    print -r -- "${D}$(t "Režim náhledu: jen počítám, nic nemažu." "Preview mode: only measuring, nothing is deleted.")${N}"
   elif (( AUTO )); then
-    print -r -- "${D}Automatický režim: uklidím jen bezpečné věci a na nic se neptám.${N}"
+    print -r -- "${D}$(t "Automatický režim: uklidím jen bezpečné věci a na nic se neptám." "Automatic mode: cleaning only safe items without asking.")${N}"
   else
-    print -r -- "${D}U každé položky se zeptám, Enter znamená ne. Před úklidem zavři ostatní aplikace.${N}"
+    print -r -- "${D}$(t "U každé položky se zeptám, Enter znamená ne. Před úklidem zavři ostatní aplikace." "I'll ask about each item, Enter means no. Quit other apps before cleaning.")${N}"
   fi
   check_fda
 
-  section "Bezpečný úklid · všechno se samo vytvoří znovu"
-  print -r -- "${D}Počítám velikosti, chvíli to potrvá…${N}"
+  section "$(t "Bezpečný úklid · všechno se samo vytvoří znovu" "Safe cleanup · everything is recreated automatically")"
+  print -r -- "${D}$(t "Počítám velikosti, chvíli to potrvá…" "Measuring sizes, this takes a moment…")${N}"
   LEVEL=bezpecne
   safe_steps
 
   if (( ! AUTO )); then
-    section "Hloubkový úklid · tyhle věci se budou muset znovu stáhnout"
-    if (( DRY )) || ask "Projít i hloubkový úklid?"; then
+    section "$(t "Hloubkový úklid · tyhle věci se budou muset znovu stáhnout" "Deep cleanup · these will have to be downloaded again")"
+    if (( DRY )) || ask "$(t "Projít i hloubkový úklid?" "Go through the deep cleanup too?")"; then
       LEVEL=hloubkove
       deep_steps
     fi
@@ -601,70 +631,71 @@ uklid() {
 
   print
   if (( DRY && FOUND == 0 )); then
-    print -r -- "${G}Není co uklízet.${N}"
+    print -r -- "${G}$(t "Není co uklízet." "Nothing to clean.")${N}"
   elif (( DRY )); then
-    print -r -- "${B}Celkem jde uvolnit zhruba $(human $FOUND)${N} ${D}(bez simulátorů, Dockeru a Time Machine)${N}"
-    print -r -- "Úklid spustíš příkazem ${B}$PROG${N}."
+    print -r -- "${B}$(t "Celkem jde uvolnit zhruba" "About") $(human $FOUND)$(t "" " can be freed")${N} ${D}$(t "(bez simulátorů, Dockeru a Time Machine)" "(not counting simulators, Docker and Time Machine)")${N}"
+    print -r -- "$(t "Úklid spustíš příkazem" "To clean up, run") ${B}$PROG${N}."
   else
     sync
     end=$(free_kb)
     diff=$(( end - start ))
-    print -r -- "${B}Hotovo.${N} Volné místo: $(human $start) → ${G}${B}$(human $end)${N}"
-    (( diff > 0 )) && print -r -- "Uvolněno: ${G}$(human $diff)${N}"
-    print -r -- "${D}macOS někdy započítá uvolněné místo až po chvíli nebo po restartu.${N}"
+    print -r -- "${B}$(t Hotovo. Done.)${N} $(t "Volné místo" "Free space"): $(human $start) → ${G}${B}$(human $end)${N}"
+    (( diff > 0 )) && print -r -- "$(t Uvolněno Freed): ${G}$(human $diff)${N}"
+    print -r -- "${D}$(t "macOS někdy započítá uvolněné místo až po chvíli nebo po restartu." "macOS sometimes shows the freed space only after a while or after a restart.")${N}"
   fi
-  (( PERM_ERR )) && print -r -- "${D}Pár souborů chrání systém nebo je právě používá aplikace, ty jsem přeskočil. To je normální.${N}"
+  (( PERM_ERR )) && print -r -- "${D}$(t "Pár souborů chrání systém nebo je právě používá aplikace, ty jsem přeskočil. To je normální." "A few files are protected by the system or in use by an app, so they were skipped. That's normal.")${N}"
   return 0
 }
 
 analyza() {
   local -a items lib ai
-  local f k t
-  print -r -- "${B}Přehled místa na disku${N}"
-  print -r -- "Volné místo: ${B}$(human $(free_kb))${N}"
+  local f k v
+  print -r -- "${B}$(t "Přehled místa na disku" "Disk space overview")${N}"
+  print -r -- "$(t "Volné místo" "Free space"): ${B}$(human $(free_kb))${N}"
   check_fda
-  print -r -- "${D}Počítám, u plného disku to může trvat i pár minut…${N}"
+  print -r -- "${D}$(t "Počítám, u plného disku to může trvat i pár minut…" "Measuring, on a full disk this can take a few minutes…")${N}"
 
-  section "Největší složky v domovské složce"
+  section "$(t "Největší složky v domovské složce" "Largest folders in your home folder")"
   items=("$HOME"/*(DN) "$HOME"/Library/*(DN))
   (( ${#items} )) && du -sk -- "${items[@]}" 2>/dev/null | sort -rn | head -n 20 | fmt_du
 
   for f in "Application Support" Caches Containers "Group Containers"; do
-    section "Největší v Library/$f"
-    t=$(top_in "$HOME/Library/$f" 6)
-    print -r -- "${t:-    ${D}nic velkého${N}}"
+    section "$(t "Největší v" "Largest in") Library/$f"
+    v=$(top_in "$HOME/Library/$f" 6)
+    print -r -- "${v:-    ${D}$(t "nic velkého" "nothing big")${N}}"
   done
 
-  section "Soubory větší než 1 GB"
-  t=$(find "$HOME" -type f -size +1G 2>/dev/null | while IFS= read -r f; do
+  section "$(t "Soubory větší než 1 GB" "Files larger than 1 GB")"
+  v=$(find "$HOME" -type f -size +1G 2>/dev/null | while IFS= read -r f; do
     k=$(du -sk -- "$f" 2>/dev/null | cut -f1)
     [[ $k == <-> ]] && (( k >= 1048576 )) && print -r -- "$k"$'\t'"$f"
   done | sort -rn | head -n 15 | fmt_du)
-  print -r -- "${t:-    ${D}žádné${N}}"
+  print -r -- "${v:-    ${D}$(t žádné none)${N}}"
 
-  section "Další"
+  section "$(t Další More)"
   k=$(kb "$HOME/Library/Application Support/MobileSync/Backup")
-  (( k > 0 )) && print -r -- "  Zálohy iPhonu: $(human $k)  ${D}(spravuješ je ve Finderu po připojení iPhonu)${N}"
+  (( k > 0 )) && print -r -- "  $(t "Zálohy iPhonu" "iPhone backups"): $(human $k)  ${D}$(t "(spravuješ je ve Finderu po připojení iPhonu)" "(manage them in Finder after connecting your iPhone)")${N}"
   lib=("$HOME"/Pictures/*.photoslibrary(N))
-  (( ${#lib} )) && print -r -- "  Knihovna Fotek: $(human $(kb "${lib[@]}"))  ${D}(zmenšíš ji volbou Optimalizovat úložiště Macu ve Fotkách)${N}"
-  t=$(sim_total)
-  [[ -n $t ]] && print -r -- "  Simulátory Xcode: $t  ${D}(smažeš je v hloubkovém úklidu)${N}"
+  (( ${#lib} )) && print -r -- "  $(t "Knihovna Fotek" "Photos library"): $(human $(kb "${lib[@]}"))  ${D}$(t "(zmenšíš ji volbou Optimalizovat úložiště Macu ve Fotkách)" "(shrink it with Optimize Mac Storage in Photos)")${N}"
+  v=$(sim_total)
+  [[ -n $v ]] && print -r -- "  $(t "Simulátory Xcode" "Xcode simulators"): $v  ${D}$(t "(smažeš je v hloubkovém úklidu)" "(delete them in the deep cleanup)")${N}"
   ai=(/System/Library/AssetsV2/com_apple_MobileAsset_UAF_FM_*(N/) /System/Volumes/Data/System/Library/AssetsV2/com_apple_MobileAsset_UAF_FM_*(N/))
   if (( ${#ai} )); then
-    print -r -- "  Modely Apple Intelligence: ${Y}na disku jsou${N}  ${D}(chrání je systém)${N}"
+    print -r -- "  $(t "Modely Apple Intelligence" "Apple Intelligence models"): ${Y}$(t "na disku jsou" "on disk")${N}  ${D}$(t "(chrání je systém)" "(protected by the system)")${N}"
   else
-    print -r -- "  Modely Apple Intelligence: ${G}na disku nejsou${N}"
+    print -r -- "  $(t "Modely Apple Intelligence" "Apple Intelligence models"): ${G}$(t "na disku nejsou" "not on disk")${N}"
   fi
 
   if [[ -z ${CISTIC_APP:-} ]]; then
     print
-    print -r -- "Kolik z toho jde bezpečně smazat, ukáže ${B}$PROG nahled${N}."
+    print -r -- "$(t "Kolik z toho jde bezpečně smazat, ukáže" "To see how much of it can be safely deleted, run") ${B}$PROG $(t nahled preview)${N}."
   fi
   return 0
 }
 
 usage() {
-  print -r -- "${B}Čistič pro Mac${N}
+  if [[ $UI == cs ]]; then
+    print -r -- "${B}Čistič pro Mac${N}
 
 Použití:
   $PROG            projde všechny položky a u každé se zeptá
@@ -672,24 +703,38 @@ Použití:
   $PROG auto       bez ptaní uklidí jen bezpečné věci
   $PROG analyza    podrobný přehled toho, co na disku zabírá místo
   $PROG pomoc      tahle nápověda
+  $PROG --en       anglicky
 
 Maže jen uvnitř tvé domovské složky, systémové soubory nemění."
+  else
+    print -r -- "${B}Cleaner for Mac${N}
+
+Usage:
+  $PROG            goes through all items and asks about each one
+  $PROG preview    only shows how much space can be freed, deletes nothing
+  $PROG auto       cleans only safe items without asking
+  $PROG analyze    detailed overview of what takes up disk space
+  $PROG help       this help
+  $PROG --cs       in Czech
+
+Deletes only inside your home folder and never touches system files."
+  fi
 }
 
 
 ### Start
 
-[[ $OSTYPE == darwin* ]] || { print -r -- "Tenhle čistič je jen pro macOS."; exit 1; }
-(( EUID == 0 )) && { print -r -- "Nespouštěj mě přes sudo, o heslo si řeknu sám, až bude potřeba."; exit 1; }
-[[ -n $HOME && -d $HOME && $HOME != / ]] || { print -r -- "Nenašel jsem domovskou složku."; exit 1; }
+[[ $OSTYPE == darwin* ]] || { print -r -- "$(t "Tenhle čistič je jen pro macOS." "This cleaner is for macOS only.")"; exit 1; }
+(( EUID == 0 )) && { print -r -- "$(t "Nespouštěj mě přes sudo, o heslo si řeknu sám, až bude potřeba." "Don't run me with sudo, I'll ask for a password when needed.")"; exit 1; }
+[[ -n $HOME && -d $HOME && $HOME != / ]] || { print -r -- "$(t "Nenašel jsem domovskou složku." "Home folder not found.")"; exit 1; }
 
 case ${1:-} in
   "")                           uklid ;;
-  nahled|náhled|-n|--dry-run)   DRY=1;  uklid ;;
+  nahled|náhled|preview|-n|--dry-run)  DRY=1;  uklid ;;
   auto|-a|-y|--auto)            AUTO=1; uklid ;;
-  analyza|analýza|-r|--report)  analyza ;;
-  polozky|--list)               MODE=list; stroj ;;
-  smaz|--clean)                 shift; MODE=clean; WANT=("$@"); stroj ;;
+  analyza|analýza|analyze|analyse|-r|--report)  analyza ;;
+  polozky|list|--list)          MODE=list; stroj ;;
+  smaz|clean|--clean)           shift; MODE=clean; WANT=("$@"); stroj ;;
   pomoc|help|-h|--help)         usage ;;
-  *) print -r -- "Neznámá volba: $1"; print; usage; exit 1 ;;
+  *) print -r -- "$(t "Neznámá volba" "Unknown option"): $1"; print; usage; exit 1 ;;
 esac

@@ -1,0 +1,80 @@
+# macOS Cleaner
+
+[Česky](README.md) · English
+
+Frees up disk space on your Mac: caches, logs, builds, old app versions and more.
+Works as a macOS app and as a Terminal script. The app and the script speak English
+or Czech depending on your system language.
+
+It only deletes inside your home folder and never touches system files. Main
+folders (Desktop, Documents, Pictures and others) are never deleted.
+
+## App
+
+A native SwiftUI app. It shows the items that can be cleaned with their sizes,
+lets you tick them, cleans them and shows how much space was freed. It can also
+analyze your disk.
+
+### Install
+
+Works on macOS 14 or newer, on Apple Silicon and Intel.
+
+**One command in Terminal** (recommended):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Berwiin/macos_cleaner/main/install.sh | zsh
+```
+
+Downloads the ready made app, installs it to Applications and opens it. No Xcode
+needed and macOS won't block it.
+
+**Download:** from [Releases](https://github.com/Berwiin/macos_cleaner/releases/latest)
+download `Cistic.zip`, unzip it and drag the app to Applications. The app isn't
+notarized by Apple, so macOS blocks it the first time. Allow it in System Settings ›
+Privacy & Security › Open Anyway.
+
+**From source** (needs Xcode or Command Line Tools):
+
+```bash
+git clone https://github.com/Berwiin/macos_cleaner.git
+cd macos_cleaner
+zsh sestav.sh
+```
+
+Give the app Full Disk Access: System Settings › Privacy & Security › Full Disk
+Access › Cleaner. Without it, it can't see the Trash and a few other places.
+
+## Terminal script
+
+```bash
+zsh cistic.sh            # goes through all items and asks about each one
+zsh cistic.sh preview    # only shows how much space can be freed, deletes nothing
+zsh cistic.sh auto       # cleans only safe items without asking
+zsh cistic.sh analyze    # detailed overview of what takes up disk space
+zsh cistic.sh help       # help
+zsh cistic.sh --en       # force English (or --cs for Czech)
+```
+
+With the app installed, the script is inside it. Add a `cistic` shortcut like this:
+
+```bash
+echo 'alias cistic="zsh /Applications/Čistič.app/Contents/Resources/cistic.sh"' >> ~/.zshrc && source ~/.zshrc
+```
+
+## What it cleans
+
+**Safe cleanup** (everything is recreated automatically):
+Homebrew, npm cache, app caches, logs, Xcode build data and device support,
+VS Code caches, `build` and `.dart_tool` folders in Flutter projects, opened Mail
+attachments. The Trash only after you confirm.
+
+**Deep cleanup** (these have to be downloaded again, it always asks):
+old Autodesk Fusion versions (the active one stays), Xcode simulators,
+Garmin Express maps, Flutter pub cache, Gradle, Xcode archives, `~/.cache`,
+`node_modules` folders, Docker and local Time Machine snapshots.
+
+## New release
+
+On GitHub open Actions › Sestavení a vydání › Run workflow, enter a version
+(e.g. `1.2.0`) and run it. GitHub builds the app and creates a release with
+`Cistic.zip`.

@@ -1,7 +1,10 @@
 # macOS Cleaner (Čistič)
 
+Česky · [English](README.en.md)
+
 Uvolní místo na disku Macu: mezipaměti, logy, buildy, staré verze programů a další.
-Funguje jako aplikace pro macOS i jako skript v Terminálu.
+Funguje jako aplikace pro macOS i jako skript v Terminálu. Aplikace i skript mluví
+česky nebo anglicky podle jazyka systému.
 
 Maže jen uvnitř domovské složky a systémové soubory nemění. Hlavní složky
 (Plocha, Dokumenty, Obrázky a další) nesmaže nikdy.
@@ -49,6 +52,7 @@ zsh cistic.sh nahled     # jen ukáže, kolik místa jde uvolnit, nic nesmaže
 zsh cistic.sh auto       # bez ptaní uklidí jen bezpečné věci
 zsh cistic.sh analyza    # podrobný přehled toho, co na disku zabírá místo
 zsh cistic.sh pomoc      # nápověda
+zsh cistic.sh --en       # vynutí angličtinu (nebo --cs češtinu)
 ```
 
 Když máš nainstalovanou aplikaci, skript je v ní a zkratku `cistic` si nastavíš takhle:

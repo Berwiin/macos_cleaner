@@ -6,6 +6,14 @@
 import SwiftUI
 import AppKit
 
+// MARK: Jazyk
+
+/// Aplikace mluví česky, když je čeština první jazyk systému, jinak anglicky.
+let cesky: Bool = (Locale.preferredLanguages.first ?? "en").hasPrefix("cs")
+
+/// Text v jazyce aplikace: L("česky", "english")
+func L(_ cs: String, _ en: String) -> String { cesky ? cs : en }
+
 // MARK: Data
 
 struct Polozka: Identifiable, Hashable {
@@ -21,13 +29,14 @@ func lidsky(_ kb: Int) -> String {
     if kb < 0 { return "" }
     if kb >= 1_048_576 {
         let t = (kb * 10 + 524_288) / 1_048_576
-        return "\(t / 10),\(t % 10) GB"
+        return "\(t / 10)\(cesky ? "," : ".")\(t % 10) GB"
     }
     if kb >= 1024 { return "\((kb + 512) / 1024) MB" }
     return "\(kb) KB"
 }
 
 func pocetPolozek(_ n: Int) -> String {
+    if !cesky { return n == 1 ? "1 item" : "\(n) items" }
     switch n {
     case 1: return "1 položka"
     case 2...4: return "\(n) položky"
@@ -55,6 +64,7 @@ enum Skript {
     static func prostredi() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["CISTIC_APP"] = "1"
+        env["CISTIC_LANG"] = cesky ? "cs" : "en"
         if env["LANG"] == nil { env["LANG"] = "en_US.UTF-8" }
         return env
     }
@@ -99,7 +109,7 @@ enum Skript {
         do {
             try proces.run()
         } catch {
-            await radek("Skript se nepodařilo spustit: \(error.localizedDescription)")
+            await radek(L("Skript se nepodařilo spustit: ", "Couldn't start the script: ") + error.localizedDescription)
             return
         }
         do {
@@ -107,7 +117,7 @@ enum Skript {
                 await radek(r)
             }
         } catch {
-            await radek("Čtení výstupu se přerušilo.")
+            await radek(L("Čtení výstupu se přerušilo.", "Reading the output was interrupted."))
         }
     }
 }
@@ -140,8 +150,9 @@ final class Model: ObservableObject {
     }
 
     var souhrnVyberu: String {
-        if vybrane.isEmpty { return "Nic není vybráno" }
-        return "Vybráno: \(pocetPolozek(vybrane.count)), zhruba \(lidsky(vybraneKB))"
+        if vybrane.isEmpty { return L("Nic není vybráno", "Nothing selected") }
+        return L("Vybráno: \(pocetPolozek(vybrane.count)), zhruba \(lidsky(vybraneKB))",
+                 "Selected: \(pocetPolozek(vybrane.count)), about \(lidsky(vybraneKB))")
     }
 
     var zpravaPotvrzeni: String {
@@ -156,13 +167,13 @@ final class Model: ObservableObject {
         }
         var text = radky.joined(separator: "\n")
         if vyb.contains(where: { $0.id == "kos" }) {
-            text += "\n\nKoš se vysype natrvalo."
+            text += "\n\n" + L("Koš se vysype natrvalo.", "The Trash will be emptied permanently.")
         }
         if vyb.contains(where: { $0.hloubkova }) {
-            text += "\n\nHloubkové položky se budou muset znovu stáhnout."
+            text += "\n\n" + L("Hloubkové položky se budou muset znovu stáhnout.", "Deep cleanup items will have to be downloaded again.")
         }
         if vyb.contains(where: { $0.id == "tm" }) {
-            text += "\nmacOS se zeptá na heslo správce."
+            text += "\n" + L("macOS se zeptá na heslo správce.", "macOS will ask for an administrator password.")
         }
         return text
     }
@@ -250,7 +261,7 @@ struct CisticApp: App {
     @StateObject private var model = Model()
 
     var body: some Scene {
-        WindowGroup("Čistič") {
+        WindowGroup(L("Čistič", "Cleaner")) {
             HlavniOkno()
                 .environmentObject(model)
                 .frame(minWidth: 640, minHeight: 560)
@@ -277,11 +288,11 @@ struct HlavniOkno: View {
         .sheet(isPresented: $model.zobrazAnalyzu) {
             AnalyzaOkno().environmentObject(model)
         }
-        .alert("Vyčistit vybrané položky?", isPresented: $potvrdit) {
-            Button("Vyčistit", role: .destructive) {
+        .alert(L("Vyčistit vybrané položky?", "Clean the selected items?"), isPresented: $potvrdit) {
+            Button(L("Vyčistit", "Clean"), role: .destructive) {
                 Task { await model.vycistit() }
             }
-            Button("Zrušit", role: .cancel) {}
+            Button(L("Zrušit", "Cancel"), role: .cancel) {}
         } message: {
             Text(model.zpravaPotvrzeni)
         }
@@ -293,25 +304,25 @@ struct HlavniOkno: View {
                 .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(.tint)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Čistič").font(.title2.bold())
-                Text("Volné místo: \(lidsky(model.volne))").foregroundStyle(.secondary)
+                Text(L("Čistič", "Cleaner")).font(.title2.bold())
+                Text(L("Volné místo: ", "Free space: ") + lidsky(model.volne)).foregroundStyle(.secondary)
             }
             Spacer()
             if let u = model.uvolneno, u > 0 {
-                Text("Uvolněno \(lidsky(u))")
+                Text(L("Uvolněno ", "Freed ") + lidsky(u))
                     .fontWeight(.semibold)
                     .foregroundStyle(.green)
             }
             Button {
                 Task { await model.analyzovat() }
             } label: {
-                Label("Analýza disku", systemImage: "chart.pie")
+                Label(L("Analýza disku", "Disk analysis"), systemImage: "chart.pie")
             }
             .disabled(model.zaneprazdneno)
             Button {
                 Task { await model.prohledat() }
             } label: {
-                Label("Prohledat", systemImage: "arrow.clockwise")
+                Label(L("Prohledat", "Scan"), systemImage: "arrow.clockwise")
             }
             .disabled(model.zaneprazdneno)
         }
@@ -323,14 +334,14 @@ struct HlavniOkno: View {
         case .hledam:
             VStack(spacing: 12) {
                 ProgressView()
-                Text("Hledám, co jde uklidit…").foregroundStyle(.secondary)
+                Text(L("Hledám, co jde uklidit…", "Looking for things to clean…")).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .cistim:
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Uklízím…").fontWeight(.semibold)
+                    Text(L("Uklízím…", "Cleaning…")).fontWeight(.semibold)
                 }
                 ScrollView {
                     Text(model.log.joined(separator: "\n"))
@@ -353,16 +364,17 @@ struct HlavniOkno: View {
                 Section {
                     HStack(spacing: 10) {
                         Image(systemName: "lock.shield").foregroundStyle(.orange)
-                        Text("Čistič nemá plný přístup k disku, takže koš a pár dalších míst nevidí.")
+                        Text(L("Čistič nemá plný přístup k disku, takže koš a pár dalších míst nevidí.",
+                               "Cleaner doesn't have Full Disk Access, so it can't see the Trash and a few other places."))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
-                        Button("Otevřít nastavení") { model.otevritNastaveniPristupu() }
+                        Button(L("Otevřít nastavení", "Open Settings")) { model.otevritNastaveniPristupu() }
                     }
                     .padding(.vertical, 4)
                 }
             }
             if model.polozky.isEmpty {
-                Text("Není co uklízet.")
+                Text(L("Není co uklízet.", "Nothing to clean."))
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 8)
             }
@@ -372,7 +384,7 @@ struct HlavniOkno: View {
                         RadekPolozky(polozka: p)
                     }
                 } header: {
-                    Text("Bezpečný úklid · všechno se samo vytvoří znovu")
+                    Text(L("Bezpečný úklid · všechno se samo vytvoří znovu", "Safe cleanup · everything is recreated automatically"))
                 }
             }
             if !model.hloubkove.isEmpty {
@@ -381,7 +393,7 @@ struct HlavniOkno: View {
                         RadekPolozky(polozka: p)
                     }
                 } header: {
-                    Text("Hloubkový úklid · tyhle věci se budou muset znovu stáhnout")
+                    Text(L("Hloubkový úklid · tyhle věci se budou muset znovu stáhnout", "Deep cleanup · these will have to be downloaded again"))
                 }
             }
         }
@@ -392,12 +404,12 @@ struct HlavniOkno: View {
         HStack(spacing: 12) {
             Text(model.souhrnVyberu).foregroundStyle(.secondary)
             Spacer()
-            Button("Vybrat bezpečné") { model.vybratBezpecne() }
+            Button(L("Vybrat bezpečné", "Select safe items")) { model.vybratBezpecne() }
                 .disabled(model.zaneprazdneno)
             Button {
                 potvrdit = true
             } label: {
-                Text("Vyčistit vybrané").frame(minWidth: 120)
+                Text(L("Vyčistit vybrané", "Clean selected")).frame(minWidth: 120)
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
@@ -447,15 +459,15 @@ struct AnalyzaOkno: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Analýza disku").font(.title3.bold())
+                Text(L("Analýza disku", "Disk analysis")).font(.title3.bold())
                 Spacer()
-                Button("Zavřít") { zavrit() }
+                Button(L("Zavřít", "Close")) { zavrit() }
                     .keyboardShortcut(.cancelAction)
             }
             if model.analyzuji {
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text("Počítám, u plného disku to může trvat i pár minut…")
+                    Text(L("Počítám, u plného disku to může trvat i pár minut…", "Measuring, on a full disk this can take a few minutes…"))
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
