@@ -4,6 +4,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      verze:
+        description: 'Verze k vydání, třeba 1.1.0 (prázdné = jen sestavit)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -14,14 +19,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sestavit aplikaci
+      - name: Zjistit verzi
+        id: verze
+        env:
+          VSTUP: ${{ inputs.verze }}
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            VERZE="${GITHUB_REF_NAME#v}"
+            echo "verze=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            echo "vydat=ano" >> "$GITHUB_OUTPUT"
+          elif [ -n "$VSTUP" ]; then
+            echo "verze=${VSTUP#v}" >> "$GITHUB_OUTPUT"
+            echo "vydat=ano" >> "$GITHUB_OUTPUT"
           else
-            VERZE="0.0.${GITHUB_RUN_NUMBER}"
+            echo "verze=0.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "vydat=ne" >> "$GITHUB_OUTPUT"
           fi
-          VERZE="$VERZE" zsh sestav.sh --zip
+
+      - name: Sestavit aplikaci
+        run: VERZE="${{ steps.verze.outputs.verze }}" zsh sestav.sh --zip
 
       - name: Uložit sestavenou aplikaci
         uses: actions/upload-artifact@v4
@@ -30,10 +45,12 @@ jobs:
           path: build/Cistic.zip
 
       - name: Vytvořit vydání
-        if: github.ref_type == 'tag'
+        if: steps.verze.outputs.vydat == 'ano'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERZE: ${{ steps.verze.outputs.verze }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/Cistic.zip \
-            --title "Čistič $GITHUB_REF_NAME" \
+          gh release create "v$VERZE" build/Cistic.zip \
+            --target "$GITHUB_SHA" \
+            --title "Čistič $VERZE" \
             --notes-file .github/poznamky-k-vydani.md

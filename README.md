@@ -82,7 +82,9 @@ složky `node_modules`, Docker a lokální snímky Time Machine.
 
 ## Nové vydání
 
-Stačí poslat štítek verze, zbytek udělá GitHub:
+Na GitHubu otevři Actions › Sestavení a vydání › Run workflow, zadej verzi
+(třeba `1.1.0`) a spusť. GitHub aplikaci sestaví a vytvoří vydání se souborem
+`Cistic.zip`. Stejně to funguje po poslání štítku:
 
 ```bash
 git tag v1.1.0 && git push origin v1.1.0
