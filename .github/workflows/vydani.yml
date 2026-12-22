@@ -42,7 +42,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Cistic
-          path: build/Cistic.zip
+          path: |
+            build/Cistic.zip
+            build/Cistic.dmg
 
       - name: Vytvořit vydání
         if: steps.verze.outputs.vydat == 'ano'
@@ -50,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERZE: ${{ steps.verze.outputs.verze }}
         run: |
-          gh release create "v$VERZE" build/Cistic.zip \
+          gh release create "v$VERZE" build/Cistic.dmg build/Cistic.zip \
             --target "$GITHUB_SHA" \
             --title "Čistič $VERZE" \
             --notes-file .github/poznamky-k-vydani.md

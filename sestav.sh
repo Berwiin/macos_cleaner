@@ -4,7 +4,7 @@
 #
 #  Použití:
 #    zsh sestav.sh         sestaví aplikaci, nainstaluje ji do Aplikací a spustí
-#    zsh sestav.sh --zip   jen sestaví a zabalí do build/Cistic.zip (pro vydání na GitHubu)
+#    zsh sestav.sh --zip   jen sestaví a zabalí do build/Cistic.zip a build/Cistic.dmg (pro vydání na GitHubu)
 #
 #  Verzi lze nastavit proměnnou VERZE, třeba: VERZE=1.2.0 zsh sestav.sh --zip
 #  Potřebuje Xcode nebo Command Line Tools (překladač Swiftu).
@@ -89,10 +89,27 @@ xattr -cr "$B" 2>/dev/null || true
 codesign --force --deep --sign - "$B"
 
 if (( JEN_ZIP )); then
-  print "4/4  $(t "Balím do ZIPu…" "Zipping…")"
+  print "4/4  $(t "Balím do ZIPu a DMG…" "Packing ZIP and DMG…")"
   ditto -c -k --sequesterRsrc --keepParent "$B" "$BUILD/Cistic.zip"
+
+  # DMG: aplikace a vedle ní odkaz na Aplikace, stačí ji přetáhnout
+  OBSAH="$BUILD/dmg"
+  mkdir -p "$OBSAH"
+  ditto "$B" "$OBSAH/$NAZEV"
+  ln -s /Applications "$OBSAH/Applications"
+  local_ok=0
+  for pokus in 1 2 3; do
+    if hdiutil create -volname "Čistič" -srcfolder "$OBSAH" -ov -format UDZO "$BUILD/Cistic.dmg" >/dev/null; then
+      local_ok=1
+      break
+    fi
+    sleep 5
+  done
+  (( local_ok )) || { print "$(t "DMG se nepodařilo vytvořit." "Couldn't create the DMG.")"; exit 1; }
+  rm -rf "$OBSAH"
+
   print ""
-  print "$(t Hotovo Done): $BUILD/Cistic.zip"
+  print "$(t Hotovo Done): $BUILD/Cistic.zip, $BUILD/Cistic.dmg"
   exit 0
 fi
 

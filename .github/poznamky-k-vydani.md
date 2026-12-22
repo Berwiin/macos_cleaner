@@ -6,11 +6,11 @@
 curl -fsSL https://raw.githubusercontent.com/Berwiin/macos_cleaner/main/install.sh | zsh
 ```
 
-**Ručně:** stáhni `Cistic.zip`, rozbal ho a přetáhni Čistič do Aplikací.
+**Ručně:** stáhni `Cistic.dmg`, otevři ho a přetáhni Čistič do složky Aplikace.
 Aplikace není podepsaná u Applu, takže ji macOS napoprvé zablokuje.
 Povolíš ji v Nastavení systému › Soukromí a zabezpečení › Přesto otevřít.
 
-**Manually:** download `Cistic.zip`, unzip it and drag Cleaner to Applications.
+**Manually:** download `Cistic.dmg`, open it and drag Cleaner to the Applications folder.
 The app isn't notarized by Apple, so macOS blocks it the first time.
 Allow it in System Settings › Privacy & Security › Open Anyway.
 

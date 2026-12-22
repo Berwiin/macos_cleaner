@@ -29,7 +29,7 @@ Downloads the ready made app, installs it to Applications and opens it. No Xcode
 needed and macOS won't block it.
 
 **Download:** from [Releases](https://github.com/Berwiin/macos_cleaner/releases/latest)
-download `Cistic.zip`, unzip it and drag the app to Applications. The app isn't
+download `Cistic.dmg`, open it and drag the app to the Applications folder. The app isn't
 notarized by Apple, so macOS blocks it the first time. Allow it in System Settings ›
 Privacy & Security › Open Anyway.
 

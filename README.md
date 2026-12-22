@@ -28,7 +28,7 @@ Stáhne hotovou aplikaci, nainstaluje ji do Aplikací a spustí. Xcode není pot
 a macOS ji nebude blokovat.
 
 **Stažením:** v sekci [Releases](https://github.com/Berwiin/macos_cleaner/releases/latest)
-stáhni `Cistic.zip`, rozbal ho a přetáhni Čistič do Aplikací. Aplikace není
+stáhni `Cistic.dmg`, otevři ho a přetáhni Čistič do složky Aplikace. Aplikace není
 podepsaná u Applu, takže ji macOS napoprvé zablokuje. Povolíš ji v Nastavení
 systému › Soukromí a zabezpečení › tlačítko Přesto otevřít.
 
