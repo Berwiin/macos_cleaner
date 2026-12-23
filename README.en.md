@@ -1,10 +1,15 @@
+<div align="center">
+
 # macOS Cleaner
 
-[Česky](README.md) · English
+**Frees up disk space on your Mac: caches, logs, builds, old app versions and more.**
+A macOS app and a Terminal script, in English and Czech.
 
-Frees up disk space on your Mac: caches, logs, builds, old app versions and more.
-Works as a macOS app and as a Terminal script. The app and the script speak English
-or Czech depending on your system language.
+### [Download](https://github.com/Berwiin/macos_cleaner/releases/latest) &nbsp;|&nbsp; [Česky](README.md) &nbsp;|&nbsp; [Support](https://ko-fi.com/martinfilip)
+
+</div>
+
+The app and the script speak English or Czech depending on your system language.
 
 It only deletes inside your home folder and never touches system files. Main
 folders (Desktop, Documents, Pictures and others) are never deleted.
@@ -72,6 +77,14 @@ attachments. The Trash only after you confirm.
 old Autodesk Fusion versions (the active one stays), Xcode simulators,
 Garmin Express maps, Flutter pub cache, Gradle, Xcode archives, `~/.cache`,
 `node_modules` folders, Docker and local Time Machine snapshots.
+
+## Support the project
+
+<p align="center"><a href="https://ko-fi.com/martinfilip"><img src="assets/kofi.svg" width="760" alt="This project runs on coffee. Support it on Ko-fi, ko-fi.com/martinfilip"></a></p>
+
+Cleaner is free. If it saved you some space, a coffee on [Ko-fi](https://ko-fi.com/martinfilip) is welcome.
+A star on GitHub or [a note on how it worked for you](https://github.com/Berwiin/macos_cleaner/issues) helps too.
+In the app there's a Support button in the top right.
 
 ## New release
 

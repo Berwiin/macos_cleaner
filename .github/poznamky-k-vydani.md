@@ -18,3 +18,6 @@ Aplikace mluví česky nebo anglicky podle jazyka systému.
 The app speaks English or Czech depending on your system language.
 
 macOS 14+, Apple Silicon i/and Intel.
+
+☕ Čistič je zdarma. Jestli ti pomohl, podpoř ho na [Ko-fi](https://ko-fi.com/martinfilip).
+Cleaner is free. If it helped you, support it on [Ko-fi](https://ko-fi.com/martinfilip).

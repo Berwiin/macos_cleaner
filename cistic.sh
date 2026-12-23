@@ -642,6 +642,8 @@ uklid() {
     print -r -- "${B}$(t Hotovo. Done.)${N} $(t "Volné místo" "Free space"): $(human $start) → ${G}${B}$(human $end)${N}"
     (( diff > 0 )) && print -r -- "$(t Uvolněno Freed): ${G}$(human $diff)${N}"
     print -r -- "${D}$(t "macOS někdy započítá uvolněné místo až po chvíli nebo po restartu." "macOS sometimes shows the freed space only after a while or after a restart.")${N}"
+    print
+    print -r -- "☕ $(t "Čistič je zdarma. Jestli ti pomohl, kafe potěší:" "Cleaner is free. If it helped you, a coffee is welcome:") ${Y}ko-fi.com/martinfilip${N}"
   fi
   (( PERM_ERR )) && print -r -- "${D}$(t "Pár souborů chrání systém nebo je právě používá aplikace, ty jsem přeskočil. To je normální." "A few files are protected by the system or in use by an app, so they were skipped. That's normal.")${N}"
   return 0
@@ -705,7 +707,8 @@ Použití:
   $PROG pomoc      tahle nápověda
   $PROG --en       anglicky
 
-Maže jen uvnitř tvé domovské složky, systémové soubory nemění."
+Maže jen uvnitř tvé domovské složky, systémové soubory nemění.
+Je zdarma. Podpoříš ho na ko-fi.com/martinfilip"
   else
     print -r -- "${B}Cleaner for Mac${N}
 
@@ -717,7 +720,8 @@ Usage:
   $PROG help       this help
   $PROG --cs       in Czech
 
-Deletes only inside your home folder and never touches system files."
+Deletes only inside your home folder and never touches system files.
+It's free. Support it at ko-fi.com/martinfilip"
   fi
 }
 

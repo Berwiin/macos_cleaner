@@ -314,6 +314,19 @@ struct HlavniOkno: View {
                     .foregroundStyle(.green)
             }
             Button {
+                if let url = URL(string: "https://ko-fi.com/martinfilip") {
+                    NSWorkspace.shared.open(url)
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "cup.and.saucer.fill")
+                        .foregroundStyle(Color(red: 1.0, green: 0.70, blue: 0.12))
+                    Text(L("Podpořit", "Support"))
+                }
+            }
+            .help(L("Čistič je zdarma. Jestli ti pomohl, kafe na Ko-fi potěší.",
+                    "Cleaner is free. If it helped you, a coffee on Ko-fi is welcome."))
+            Button {
                 Task { await model.analyzovat() }
             } label: {
                 Label(L("Analýza disku", "Disk analysis"), systemImage: "chart.pie")

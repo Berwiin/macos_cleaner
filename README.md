@@ -1,10 +1,15 @@
+<div align="center">
+
 # macOS Cleaner (Čistič)
 
-Česky · [English](README.en.md)
+**Uvolní místo na disku Macu: mezipaměti, logy, buildy, staré verze programů a další.**
+Aplikace pro macOS i skript v Terminálu, česky i anglicky.
 
-Uvolní místo na disku Macu: mezipaměti, logy, buildy, staré verze programů a další.
-Funguje jako aplikace pro macOS i jako skript v Terminálu. Aplikace i skript mluví
-česky nebo anglicky podle jazyka systému.
+### [Stáhnout](https://github.com/Berwiin/macos_cleaner/releases/latest) &nbsp;|&nbsp; [English](README.en.md) &nbsp;|&nbsp; [Podpořit](https://ko-fi.com/martinfilip)
+
+</div>
+
+Aplikace i skript mluví česky nebo anglicky podle jazyka systému.
 
 Maže jen uvnitř domovské složky a systémové soubory nemění. Hlavní složky
 (Plocha, Dokumenty, Obrázky a další) nesmaže nikdy.
@@ -73,6 +78,14 @@ staré verze Autodesk Fusion (aktivní verze zůstane), simulátory Xcode,
 mapy Garmin Express, pub cache Flutteru, Gradle, archivy Xcode, `~/.cache`,
 složky `node_modules`, Docker a lokální snímky Time Machine.
 
+## Podpoř projekt
+
+<p align="center"><a href="https://ko-fi.com/martinfilip"><img src="assets/kofi-cs.svg" width="760" alt="Tenhle projekt běží na kávě. Podpoř ho na Ko-fi, ko-fi.com/martinfilip"></a></p>
+
+Čistič je zdarma. Jestli ti ušetřil místo, kafe na [Ko-fi](https://ko-fi.com/martinfilip) potěší.
+Pomůže i hvězdička na GitHubu nebo [zpráva, jak ti to fungovalo](https://github.com/Berwiin/macos_cleaner/issues).
+V aplikaci najdeš tlačítko Podpořit vpravo nahoře.
+
 ## Soubory
 
 | Soubor | Co dělá |
@@ -83,6 +96,7 @@ složky `node_modules`, Docker a lokální snímky Time Machine.
 | `sestav.sh` | sestaví a nainstaluje aplikaci ze zdrojového kódu |
 | `install.sh` | stáhne a nainstaluje hotovou aplikaci |
 | `.github/workflows/vydani.yml` | GitHub sestaví aplikaci a přiloží ji k vydání |
+| `assets/kofi.py` | vyrobí bannery pro Ko-fi |
 
 ## Nové vydání
 
