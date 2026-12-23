@@ -82,9 +82,9 @@ složky `node_modules`, Docker a lokální snímky Time Machine.
 
 <p align="center"><a href="https://ko-fi.com/martinfilip"><img src="assets/kofi-cs.svg" width="760" alt="Tenhle projekt běží na kávě. Podpoř ho na Ko-fi, ko-fi.com/martinfilip"></a></p>
 
-Čistič je zdarma. Jestli ti ušetřil místo, kafe na [Ko-fi](https://ko-fi.com/martinfilip) potěší.
-Pomůže i hvězdička na GitHubu nebo [zpráva, jak ti to fungovalo](https://github.com/Berwiin/macos_cleaner/issues).
-V aplikaci najdeš tlačítko Podpořit vpravo nahoře.
+Čistič je zdarma. Jestli ti ušetřil místo, kafe na **[ko-fi.com/martinfilip](https://ko-fi.com/martinfilip)** potěší.
+Klikni na banner, nebo naskenuj QR kód telefonem. V aplikaci najdeš totéž pod tlačítkem Podpořit vpravo nahoře.
+Pomůže i [zpráva, jak ti to fungovalo](https://github.com/Berwiin/macos_cleaner/issues).
 
 ## Soubory
 
@@ -107,3 +107,7 @@ Na GitHubu otevři Actions › Sestavení a vydání › Run workflow, zadej ver
 ```bash
 git tag v1.1.0 && git push origin v1.1.0
 ```
+
+<br>
+
+<p align="center">⭐ <b><a href="https://github.com/Berwiin/macos_cleaner">Hvězdička na GitHubu taky pomůže.</a></b></p>

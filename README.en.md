@@ -82,12 +82,16 @@ Garmin Express maps, Flutter pub cache, Gradle, Xcode archives, `~/.cache`,
 
 <p align="center"><a href="https://ko-fi.com/martinfilip"><img src="assets/kofi.svg" width="760" alt="This project runs on coffee. Support it on Ko-fi, ko-fi.com/martinfilip"></a></p>
 
-Cleaner is free. If it saved you some space, a coffee on [Ko-fi](https://ko-fi.com/martinfilip) is welcome.
-A star on GitHub or [a note on how it worked for you](https://github.com/Berwiin/macos_cleaner/issues) helps too.
-In the app there's a Support button in the top right.
+Cleaner is free. If it saved you some space, a coffee on **[ko-fi.com/martinfilip](https://ko-fi.com/martinfilip)** is welcome.
+Click the banner or scan the QR code with your phone. The app has the same under the Support button in the top right.
+[A note on how it worked for you](https://github.com/Berwiin/macos_cleaner/issues) helps too.
 
 ## New release
 
 On GitHub open Actions › Sestavení a vydání › Run workflow, enter a version
 (e.g. `1.2.0`) and run it. GitHub builds the app and creates a release with
 `Cistic.zip`.
+
+<br>
+
+<p align="center">⭐ <b><a href="https://github.com/Berwiin/macos_cleaner">A star on GitHub helps too.</a></b></p>

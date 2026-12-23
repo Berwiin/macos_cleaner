@@ -5,6 +5,8 @@
 
 import SwiftUI
 import AppKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 
 // MARK: Jazyk
 
@@ -13,6 +15,29 @@ let cesky: Bool = (Locale.preferredLanguages.first ?? "en").hasPrefix("cs")
 
 /// Text v jazyce aplikace: L("česky", "english")
 func L(_ cs: String, _ en: String) -> String { cesky ? cs : en }
+
+// MARK: Podpora
+
+let KOFI = "https://ko-fi.com/martinfilip"
+let REPO = "https://github.com/Berwiin/macos_cleaner"
+let kavova = Color(red: 1.0, green: 0.70, blue: 0.12)
+
+func otevri(_ adresa: String) {
+    if let url = URL(string: adresa) { NSWorkspace.shared.open(url) }
+}
+
+/// QR kód jako obrázek (ostré čtverečky, bez rozmazání).
+func qrObrazek(_ text: String) -> NSImage? {
+    let filtr = CIFilter.qrCodeGenerator()
+    filtr.message = Data(text.utf8)
+    filtr.correctionLevel = "M"
+    guard let vystup = filtr.outputImage else { return nil }
+    let zvetseny = vystup.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+    let rep = NSCIImageRep(ciImage: zvetseny)
+    let obraz = NSImage(size: rep.size)
+    obraz.addRepresentation(rep)
+    return obraz
+}
 
 // MARK: Data
 
@@ -136,6 +161,7 @@ final class Model: ObservableObject {
     @Published var uvolneno: Int? = nil
     @Published var chybiPristup = false
     @Published var zobrazAnalyzu = false
+    @Published var zobrazPodporu = false
     @Published var analyzuji = false
     @Published var analyza = ""
 
@@ -285,6 +311,9 @@ struct HlavniOkno: View {
             paticka
         }
         .task { await model.prohledat() }
+        .sheet(isPresented: $model.zobrazPodporu) {
+            PodporaOkno()
+        }
         .sheet(isPresented: $model.zobrazAnalyzu) {
             AnalyzaOkno().environmentObject(model)
         }
@@ -314,13 +343,11 @@ struct HlavniOkno: View {
                     .foregroundStyle(.green)
             }
             Button {
-                if let url = URL(string: "https://ko-fi.com/martinfilip") {
-                    NSWorkspace.shared.open(url)
-                }
+                model.zobrazPodporu = true
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "cup.and.saucer.fill")
-                        .foregroundStyle(Color(red: 1.0, green: 0.70, blue: 0.12))
+                        .foregroundStyle(kavova)
                     Text(L("Podpořit", "Support"))
                 }
             }
@@ -462,6 +489,67 @@ struct RadekPolozky: View {
         }
         .padding(.vertical, 4)
         .opacity(polozka.zablokovana ? 0.5 : 1)
+    }
+}
+
+struct PodporaOkno: View {
+    @Environment(\.dismiss) private var zavrit
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "cup.and.saucer.fill")
+                .font(.system(size: 34))
+                .foregroundStyle(kavova)
+            Text(L("Tenhle projekt běží na kávě", "This project runs on coffee"))
+                .font(.title2.bold())
+            Text(L("Čistič je zdarma pro všechny. Jestli ti uvolnil místo na Macu, kup mi jednu.",
+                   "Cleaner is free for everyone. If it freed up space on your Mac, buy me one."))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let qr = qrObrazek(KOFI) {
+                Image(nsImage: qr)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: 170, height: 170)
+                    .padding(12)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .onTapGesture { otevri(KOFI) }
+                    .help(KOFI)
+            }
+            Text(L("Naskenuj telefonem, nebo klikni:", "Scan it with your phone, or click:"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Button {
+                otevri(KOFI)
+            } label: {
+                Label(L("Podpořit na Ko-fi", "Support on Ko-fi"), systemImage: "cup.and.saucer.fill")
+                    .foregroundStyle(Color.black)
+                    .frame(minWidth: 220)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(kavova)
+            .controlSize(.large)
+            Link("ko-fi.com/martinfilip", destination: URL(string: KOFI)!)
+                .font(.callout)
+
+            Divider().padding(.vertical, 4)
+
+            Button {
+                otevri(REPO)
+            } label: {
+                Label(L("Hvězdička na GitHubu taky pomůže", "A star on GitHub helps too"), systemImage: "star.fill")
+            }
+            .buttonStyle(.link)
+
+            Button(L("Zavřít", "Close")) { zavrit() }
+                .keyboardShortcut(.cancelAction)
+        }
+        .padding(28)
+        .frame(width: 420)
     }
 }
 
